@@ -187,7 +187,6 @@ local function placePlant(type, item)
         return exports.qbx_core:Notify(locale('error.cant_place_here'), 'error')
     end
 
-    LocalPlayer.state:set('invBusy', true, true)
     if lib.progressCircle({
         duration = 8000,
         position = 'bottom',
@@ -232,7 +231,6 @@ local function foodPlant()
         return exports.qbx_core:Notify(locale('error.not_need_nutrition'), 'error')
     end
 
-    LocalPlayer.state:set('invBusy', true, true)
     if lib.progressCircle({
             duration = math.random(4000, 8000),
             position = 'bottom',
