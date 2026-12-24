@@ -8,6 +8,26 @@ local clientConfig = require 'config.client'
 local outsidePlants = {}
 local plantLocks = {}
 
+---@param plant { sort: string, stage: integer }
+---@return boolean
+local function hasKnownStage(plant)
+    local plantConfig = sharedConfig.plants[plant.sort]
+    return plantConfig ~= nil and plantConfig.stages[plant.stage] ~= nil
+end
+
+---@param row table
+---@return WeedPlant?
+local function parsePlant(row)
+    local coords = json.decode(row.coords)
+    if not coords or not hasKnownStage(row) then
+        lib.print.warn(('Skipping weed plant %s, check its sort (%s), stage (%s) and coords in weed_plants'):format(row.id, row.sort, row.stage))
+        return
+    end
+
+    row.coords = vec3(coords.x, coords.y, coords.z)
+    return row
+end
+
 local function isValidContext(player, property)
     if property ~= nil and type(property) ~= 'string' then return false end
     if (property and sharedConfig.plantsSpawnType == 'outside') or (not property and sharedConfig.plantsSpawnType == 'property') then return false end
@@ -46,11 +66,8 @@ lib.callback.register('qbx_weed:server:getPropertyPlants', function(source, prop
     local propertyPlants = {}
     local plants = MySQL.query.await('SELECT * FROM weed_plants WHERE property = ?', { property })
 
-    for i = 1, #plants, 1 do
-        local plant = plants[i]
-        plant.coords = json.decode(plant.coords)
-        plant.coords = vec3(plant.coords.x, plant.coords.y, plant.coords.z)
-        propertyPlants[#propertyPlants + 1] = plant
+    for i = 1, #plants do
+        propertyPlants[#propertyPlants + 1] = parsePlant(plants[i])
     end
 
     return propertyPlants
@@ -72,9 +89,7 @@ lib.callback.register('qbx_weed:server:getOutsidePlants', function(source, ids)
         if knownCoords and #(playerCoords - knownCoords) <= clientConfig.outsidePlantsDistance + 10.0 then
             local plant = MySQL.prepare.await('SELECT * FROM weed_plants WHERE id = ? AND property IS NULL', {id})
             if plant then
-                plant.coords = json.decode(plant.coords)
-                plant.coords = vec3(plant.coords.x, plant.coords.y, plant.coords.z)
-                plants[#plants + 1] = plant
+                plants[#plants + 1] = parsePlant(plant)
             end
         end
     end
@@ -163,7 +178,7 @@ end
 
 ---@param plant WeedPlant
 local function growPlant(plant)
-    if plant.health <= 50 then return end
+    if plant.health <= 50 or not hasKnownStage(plant) then return end
 
     local grow = math.random(config.randomGrowAmount.min, config.randomGrowAmount.max)
     if plant.stageProgress + grow < 100 then
@@ -268,10 +283,10 @@ CreateThread(function()
 
     local plants = MySQL.query.await('SELECT * FROM weed_plants WHERE property IS NULL')
     for i = 1, #plants do
-        local plant = plants[i]
-        plant.coords = json.decode(plant.coords)
-        plant.coords = vec3(plant.coords.x, plant.coords.y, plant.coords.z)
-        outsidePlants[plant.id] = plant.coords
+        local plant = parsePlant(plants[i])
+        if plant then
+            outsidePlants[plant.id] = plant.coords
+        end
     end
 
     local sleep = config.outsidePlantsRefreshInterval * 1000
