@@ -6,6 +6,8 @@ local config = require 'config.client'
 local plants = {}
 ---@type table<integer, { prop: integer, model: integer, grounded: boolean }>
 local plantProps = {}
+---@type table<integer, true>
+local removedPlants = {}
 local currentProperty = exports.qbx_core:GetPlayerData()?.metadata?.currentPropertyId
 local refreshId = 0
 local closestTarget = 0
@@ -41,6 +43,10 @@ end
 ---@param newPlants WeedPlant[]
 ---@param request integer
 local function showPlants(newPlants, request)
+    for i = #newPlants, 1, -1 do
+        if removedPlants[newPlants[i].id] then table.remove(newPlants, i) end
+    end
+
     local shown = {}
     for i = 1, #newPlants do
         shown[newPlants[i].id] = true
@@ -63,7 +69,7 @@ local function showPlants(newPlants, request)
             local loaded = pcall(lib.requestModel, model, 5000)
             if request ~= refreshId then return end
 
-            if loaded or not current then
+            if (loaded or not current) and not removedPlants[plant.id] then
                 if current then deletePlantProp(plant.id) end
 
                 local prop = CreateObject(model, plant.coords.x, plant.coords.y, plant.coords.z, false, false, false)
@@ -284,6 +290,18 @@ RegisterNetEvent('qbx_weed:client:refreshPropertyPlants', refreshPropertyPlants)
 -- Outside plants are updated by the next refreshOutsidePlants
 RegisterNetEvent('qbx_weed:client:refreshPlantStats', function()
     refreshPropertyPlants(currentProperty)
+end)
+
+---@param plantId integer
+RegisterNetEvent('qbx_weed:client:outsidePlantRemoved', function(plantId)
+    removedPlants[plantId] = true
+    if plantProps[plantId] then deletePlantProp(plantId) end
+
+    local remaining = {}
+    for i = 1, #plants do
+        if plants[i].id ~= plantId then remaining[#remaining + 1] = plants[i] end
+    end
+    plants = remaining
 end)
 
 ---@param plantCoords table<number, vector3>
