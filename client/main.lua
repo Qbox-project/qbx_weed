@@ -9,6 +9,9 @@ local plantProps = {}
 local currentProperty = exports.qbx_core:GetPlayerData()?.metadata?.currentPropertyId
 local refreshId = 0
 local closestTarget = 0
+---@type table<number, vector3>?
+local pendingPlantCoords
+local maxOutsidePlants = 100 -- The server refuses larger requests
 
 currentProperty = currentProperty and tostring(currentProperty) or nil
 
@@ -283,18 +286,30 @@ RegisterNetEvent('qbx_weed:client:refreshOutsidePlants', function(plantCoords)
     if source == '' or GetInvokingResource() then return end
     if currentProperty then return end
 
+    local isWaiting = pendingPlantCoords ~= nil
+    pendingPlantCoords = plantCoords
+    if isWaiting then return end
+
+    Wait(1000) -- The player may still be teleporting out of a property
+    plantCoords, pendingPlantCoords = pendingPlantCoords, nil
+    if currentProperty then return end
+
     refreshId += 1
     local request = refreshId
 
-    Wait(1000) -- The player may still be teleporting out of a property
-    if request ~= refreshId then return end
-
     local closePlants = {}
+    local distances = {}
     local playerCoords = GetEntityCoords(cache.ped)
     for k, v in pairs(plantCoords) do
-        if #(playerCoords - v) < config.outsidePlantsDistance then
+        distances[k] = #(playerCoords - v)
+        if distances[k] < config.outsidePlantsDistance then
             closePlants[#closePlants + 1] = k
         end
+    end
+
+    if #closePlants > maxOutsidePlants then
+        table.sort(closePlants, function(a, b) return distances[a] < distances[b] end)
+        closePlants = table.move(closePlants, 1, maxOutsidePlants, 1, {})
     end
 
     local newPlants = lib.callback.await('qbx_weed:server:getOutsidePlants', false, closePlants)
