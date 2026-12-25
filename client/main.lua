@@ -274,6 +274,11 @@ RegisterNetEvent('qbx_core:client:onSetMetaData', function(meta, _, value)
     refreshPropertyPlants(property)
 end)
 
+RegisterNetEvent('QBCore:Client:OnPlayerUnload', function()
+    currentProperty = nil
+    clearPlants()
+end)
+
 RegisterNetEvent('qbx_weed:client:refreshPropertyPlants', refreshPropertyPlants)
 
 -- Outside plants are updated by the next refreshOutsidePlants
