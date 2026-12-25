@@ -300,30 +300,35 @@ CreateThread(function()
     end
 end)
 
-CreateThread(function()
-    local sleep = config.plantFoodCheckInterval * 1000
-    while true do
-        local plants = MySQL.query.await('SELECT id, food, health FROM weed_plants')
-        for i = 1, #plants do
-            checkPlantFood(plants[i])
-        end
-
-        TriggerClientEvent('qbx_weed:client:refreshPlantStats', -1)
-
-        Wait(sleep)
+local function checkPlantsFood()
+    local plants = MySQL.query.await('SELECT id, food, health FROM weed_plants')
+    for i = 1, #plants do
+        checkPlantFood(plants[i])
     end
-end)
 
-CreateThread(function()
-    local sleep = config.plantGrowInterval * 1000
-    while true do
-        local plants = MySQL.query.await('SELECT id, stage, sort, health, stageProgress FROM weed_plants')
-        for i = 1, #plants do
-            growPlant(plants[i])
-        end
+    TriggerClientEvent('qbx_weed:client:refreshPlantStats', -1)
+end
 
-        TriggerClientEvent('qbx_weed:client:refreshPlantStats', -1)
-
-        Wait(sleep)
+local function growPlants()
+    local plants = MySQL.query.await('SELECT id, stage, sort, health, stageProgress FROM weed_plants')
+    for i = 1, #plants do
+        growPlant(plants[i])
     end
-end)
+
+    TriggerClientEvent('qbx_weed:client:refreshPlantStats', -1)
+end
+
+---@param seconds integer
+---@param round function
+local function repeatEvery(seconds, round)
+    CreateThread(function()
+        while true do
+            -- In a thread of its own, a round that fails or gets no answer from the database doesn't stop the next one
+            CreateThread(round)
+            Wait(seconds * 1000)
+        end
+    end)
+end
+
+repeatEvery(config.plantFoodCheckInterval, checkPlantsFood)
+repeatEvery(config.plantGrowInterval, growPlants)
