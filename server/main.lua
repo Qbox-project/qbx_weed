@@ -136,6 +136,7 @@ RegisterNetEvent('qbx_weed:server:placePlant', function(coords, sort, property, 
             return
         end
         outsidePlants[id] = coords
+        TriggerClientEvent('qbx_weed:client:refreshOutsidePlants', -1, outsidePlants)
     end
 end)
 
