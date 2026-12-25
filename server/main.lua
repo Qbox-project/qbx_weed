@@ -190,8 +190,7 @@ local function growPlant(plant)
 
     if plant.stage == #sharedConfig.plants[plant.sort].stages then return end
 
-    MySQL.update.await('UPDATE weed_plants SET stage = ? WHERE id = ?', { plant.stage + 1, plant.id })
-    MySQL.update.await('UPDATE weed_plants SET stageProgress = ? WHERE id = ?', { 0, plant.id })
+    MySQL.update.await('UPDATE weed_plants SET stage = ?, stageProgress = 0 WHERE id = ?', { plant.stage + 1, plant.id })
 end
 
 ---@param property? string
