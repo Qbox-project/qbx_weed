@@ -155,6 +155,7 @@ RegisterNetEvent('qbx_weed:server:removeDeadPlant', function(property, plantId)
         TriggerClientEvent('qbx_weed:client:refreshPropertyPlants', -1, property)
     else
         outsidePlants[plantId] = nil
+        TriggerClientEvent('qbx_weed:client:outsidePlantRemoved', -1, plantId)
     end
 end)
 
@@ -233,6 +234,7 @@ RegisterNetEvent('qbx_weed:server:harvestPlant', function(property, plantId)
         TriggerClientEvent('qbx_weed:client:refreshPropertyPlants', -1, property)
     else
         outsidePlants[plantId] = nil
+        TriggerClientEvent('qbx_weed:client:outsidePlantRemoved', -1, plantId)
     end
 end)
 
